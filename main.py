@@ -18,49 +18,62 @@ and synthetic profiles (mostly ones, one-digit, two-digit counts):
   loops, and list-of-runs joining on every profile tried.
 - The answer is written in one ``write`` (looping only if the OS ever
   accepts a partial write), with no final copy of the output buffer.
+- Everything runs inside a function, with the tables and the ``os``
+  functions bound as default arguments, so the hot loop reads locals
+  instead of module globals. That alone cut about a fifth off the
+  whole-run time on the public practice/large lines locally.
 """
 
 from os import listdir, open, read, write
 
-# Translation table: digit bytes map to 0-9, every other byte is itself.
-DIGITS = bytes(range(48)) + bytes(range(10)) + bytes(range(58, 256))
-# SINGLE[b] is the one-byte bytes object for byte value b.
-SINGLE = [bytes([i]) for i in range(256)]
 
-try:
-    name = listdir("/input")[0]
-except Exception:
-    name = None
+def main(
+    listdir=listdir,
+    open=open,
+    read=read,
+    write=write,
+    # Translation table: digit bytes map to 0-9, every other byte itself.
+    digits=bytes(range(48)) + bytes(range(10)) + bytes(range(58, 256)),
+    # single[b] is the one-byte bytes object for byte value b.
+    single=[bytes([i]) for i in range(256)],
+):
+    try:
+        name = listdir("/input")[0]
+    except Exception:
+        name = None
 
-if name:
-    # At most 100,000 pairs of a letter plus up to 7 digits, plus the LF.
-    data = read(open("/input/" + name, 0), 800001)
-else:
-    data = read(0, 800001)
+    if name:
+        # At most 100,000 pairs of a letter plus up to 7 digits, plus LF.
+        data = read(open("/input/" + name, 0), 800001)
+    else:
+        data = read(0, 800001)
 
-if data and data[-1] == 10:  # strip the single trailing LF
-    data = data[:-1]
-data = data.translate(DIGITS)
+    if data and data[-1] == 10:  # strip the single trailing LF
+        data = data[:-1]
+    data = data.translate(digits)
 
-out = bytearray()
-letter = 0
-count = 0
-for b in data:
-    if b > 96:  # a lowercase letter starts a new run
-        if count:
-            out += SINGLE[letter] * count
-        letter = b
-        count = 0
-    else:  # a digit, already translated to its value 0-9
-        count = count * 10 + b
-out += SINGLE[letter] * count
-out.append(10)
+    out = bytearray()
+    letter = 0
+    count = 0
+    for b in data:
+        if b > 96:  # a lowercase letter starts a new run
+            if count:
+                out += single[letter] * count
+            letter = b
+            count = 0
+        else:  # a digit, already translated to its value 0-9
+            count = count * 10 + b
+    out += single[letter] * count
+    out.append(10)
 
-if name:
-    # 577 = O_WRONLY | O_CREAT | O_TRUNC on Linux.
-    fd = open("/output/" + name[:-2] + "out", 577, 0o644)
-else:
-    fd = 1
-view = memoryview(out)
-while view:
-    view = view[write(fd, view):]
+    if name:
+        # 577 = O_WRONLY | O_CREAT | O_TRUNC on Linux.
+        fd = open("/output/" + name[:-2] + "out", 577, 0o644)
+    else:
+        fd = 1
+    view = memoryview(out)
+    while view:
+        view = view[write(fd, view):]
+
+
+main()
