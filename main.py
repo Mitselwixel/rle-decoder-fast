@@ -24,10 +24,11 @@ and synthetic profiles (mostly ones, one-digit, two-digit counts):
   whole-run time on the public practice/large lines locally.
 """
 
-from os import listdir, open, read, write
+from os import environ, listdir, open, read, write
 
 
 def main(
+    environ=environ,
     listdir=listdir,
     open=open,
     read=read,
@@ -37,14 +38,17 @@ def main(
     # single[b] is the one-byte bytes object for byte value b.
     single=[bytes([i]) for i in range(256)],
 ):
+    # The grader mounts /input and /output; its local process driver
+    # hands the same directories over as environment variables instead.
+    input_dir = environ.get("MAKEFUN_INPUT_DIR", "/input")
     try:
-        name = listdir("/input")[0]
+        name = listdir(input_dir)[0]
     except Exception:
         name = None
 
     if name:
         # At most 100,000 pairs of a letter plus up to 7 digits, plus LF.
-        data = read(open("/input/" + name, 0), 800001)
+        data = read(open(input_dir + "/" + name, 0), 800001)
     else:
         data = read(0, 800001)
 
@@ -67,8 +71,9 @@ def main(
     out.append(10)
 
     if name:
+        output_dir = environ.get("MAKEFUN_OUTPUT_DIR", "/output")
         # 577 = O_WRONLY | O_CREAT | O_TRUNC on Linux.
-        fd = open("/output/" + name[:-2] + "out", 577, 0o644)
+        fd = open(output_dir + "/" + name[:-2] + "out", 577, 0o644)
     else:
         fd = 1
     view = memoryview(out)
